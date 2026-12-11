@@ -1,0 +1,25 @@
+package pas.tmdb.data.tmdb.api.model
+
+data class MovieDetails(
+    val id: Int,
+    val title: String,
+    val overview: String,
+    val posterUrl: String?,
+    val voteAverage: Double,
+    val releaseDate: String?,
+    val runtime: Int?,
+    val genres: List<String>,
+    val tagline: String?,
+    val backdropUrl: String?,
+    val originalTitle: String?,
+    val status: String?,
+    val originalLanguage: String?,
+    val budget: Long,
+    val revenue: Long,
+    val cast: List<CastMember>,
+    val crew: List<CrewMember>,
+    val videos: List<Video>,
+    val backdrops: List<MediaImage>,
+    val posters: List<MediaImage>,
+    val recommendations: List<Movie>,
+)
