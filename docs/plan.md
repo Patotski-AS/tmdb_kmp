@@ -243,24 +243,26 @@ RootComponent                              [:app]
      └─ DetailsComponent (child stack)     [:feature:details]
 ```
 
-### Целевая (фаза 8+)
+### Целевая (фаза 8+) — актуальная
 
 ```
 RootComponent                              [:app]
 └─ MainComponent                           [:feature:main]
      ├─ MediaComponent (основной экран)    [:feature:media]
-     │    ├─ top: 🔍 Search (push)         [:feature:search]
-     │    ├─ top: 👤 Profile (push)        [:feature:login]   ← фаза 9: избранное
-     │    ├─ FAB: фильтры (bottom sheet)   ← фаза 8b
-     │    └─ bottom: Фильмы | Сериалы | Люди  (ContentType)
+     │    ├─ top: 🔍 Search (inline)
+     │    ├─ top: 👤 Profile (push)        [:feature:login]
+     │    ├─ FAB: фильтры (Movies / Tv)    ← 8b + TV filters
+     │    ├─ bottom: Фильмы | Сериалы | Люди
+     │    └─ attribution: логотип + текст TMDB
      ├─ DetailsComponent (movie/tv)        [:feature:details]
-     └─ PersonComponent                    [:feature:person]    ← фаза 11
+     └─ PersonComponent                    [:feature:person]
 ```
 
 - Root **не** переключает зоны — всегда `MainComponent`.
-- Поиск и профиль — **push** в child stack, не нижние табы.
+- Поиск — **inline** в top bar Media; профиль — **push** в child stack.
 - Login — экран профиля или Label `NavigateToLogin` из других фич.
 - Logout: `sessionRepository.logout()` → `Guest`, Main остаётся, account UI скрывается.
+- Навигация в stack: `bringToFront` для Details / Person / Profile (конфиги уникальны; повторный переход к тому же id не дублирует экран).
 
 ### Паттерн на экран
 
@@ -294,8 +296,9 @@ RootComponent                              [:app]
 | Top-left | 🔍 → push `SearchComponent` |
 | Top-right | 👤 → push `LoginComponent` / профиль (фаза 9) |
 | Контент | `LazyVerticalGrid`, **2 колонки**, фиксированная высота ячейки, постер 2:3 + название |
-| FAB | Фильтры → bottom sheet (фаза 8b; только для фильмов) |
+| FAB | Фильтры → bottom sheet (Movies / Tv; скрыт на People) |
 | Bottom bar | **Фильмы** \| **Сериалы** \| **Люди** (`ContentType`) |
+| Attribution | `TmdbAttribution` над bottom bar (логотип + текст по [TMDB terms](https://www.themoviedb.org/about/logos-attribution)) |
 
 #### Ячейка сетки (`core:ui`)
 
@@ -342,9 +345,11 @@ MediaContent (Compose)
 
 `append_to_response` (movie/tv): `credits,videos,images,recommendations`.
 
-Экран деталей (фаза 9b+): hero, описание, cast/crew, видео (YouTube embed / внешнее открытие), кадры и постеры с галереей, метаданные, рекомендации. Избранное — только для фильмов (account API).
+Экран деталей (фаза 9b+): hero, описание, cast/crew, видео, кадры и постеры с галереей, метаданные, рекомендации. Избранное — только для фильмов (account API).
 
-Label из media: `NavigateToDetails(id, mediaType)` → push в child stack `main-impl`.
+**Видео:** всегда открываются **снаружи** (`https://www.youtube.com/watch?v=…`) — приложение YouTube / браузер / Custom Tabs; in-app embed не используется (как на сайте TMDB).
+
+Навигация из media: `NavigateToDetails(id, mediaType)` → `bringToFront` в child stack `main-impl`.
 Сериал — тот же модуль `details`; персона — `feature:person` (фаза 11).
 
 ---
@@ -356,7 +361,7 @@ Label из media: `NavigateToDetails(id, mediaType)` → push в child stack `ma
 | Эра | Shell |
 |-----|-------|
 | Фазы 3–7 | Bottom: Discover / Search / Profile + stack Details |
-| Фаза 8+ | `MediaComponent` + bottom ContentType (Фильмы/Сериалы/Люди); Search и Profile — push; stack Details / Person |
+| Фаза 8+ | `MediaComponent` + bottom ContentType (Фильмы/Сериалы/Люди); Profile — push; stack Details / Person; `bringToFront` |
 
 ---
 
@@ -521,7 +526,7 @@ modules(
 | Bottom: Сериалы | `ContentType.Tv` (фаза 10 ✅) |
 | Bottom: Люди | `ContentType.People` (фаза 11 ✅) |
 
-### Фаза 8b — Фильтры (только фильмы) ✅
+### Фаза 8b — Фильтры (фильмы) ✅
 
 - [x] FAB на экране Media → bottom sheet (`MediaFilterSheet`); круглый FAB, векторная иконка в стиле `Tune`
 - [x] Фильтры MVP: **жанр** (dropdown), **сортировка** (популярность / дата / рейтинг)
@@ -529,7 +534,7 @@ modules(
 - [x] При активных фильтрах: `GET /discover/movie` (`with_genres`, `sort_by`)
 - [x] Без фильтров: `GET /movie/popular` (как в фазе 8)
 - [x] Кнопки «Применить» / «Сбросить» (`ApplyFilters` / `ResetFilters`); сброс перезагружает popular
-- [x] FAB скрыт для вкладок Сериалы / Люди
+- [x] FAB скрыт для вкладки **Люди** (сериалы — см. фазу 10)
 - [x] Тесты: `MediaStore` — фильтры, сброс, загрузка жанров, сортировка
 
 #### TMDB API (фаза 8b)
@@ -542,7 +547,7 @@ modules(
 | `sort_by` (примеры) | UI |
 |---------------------|-----|
 | `popularity.desc` | По популярности |
-| `primary_release_date.desc` | По дате выхода |
+| `primary_release_date.desc` | По дате выхода (фильмы) |
 | `vote_average.desc` | По оценке |
 
 ### Фаза 9 — Профиль 2.0 ✅
@@ -557,6 +562,7 @@ modules(
 - [x] Клик по избранному → Details (`LoginLabel.NavigateToDetails` → колбэк из `main`); toggle ★ на Details без изменений
 - [x] Пункты меню (Обсуждения, Списки, Обзоры, Рейтинги, Список отслеживания, Избранное, API Subscription, Править профиль, Параметры) → отдельный экран; web-разделы — кнопка «Открыть на themoviedb.org»
 - [x] Guest: секция избранного/меню скрыта — показывается экран входа
+- [x] Атрибуция TMDB внизу профиля (Guest / Authenticated): `TmdbAttribution`
 
 #### TMDB API (фаза 9)
 
@@ -569,8 +575,8 @@ modules(
 - [x] `append_to_response=credits,videos,images,recommendations` для `GET /movie/{id}`
 - [x] Domain: `CastMember`, `CrewMember`, `Video`, `MediaImage`; расширение `MovieDetails`
 - [x] UI: cast (превью + «Смотреть ещё»), key crew, видео, кадры/постеры, галерея, рекомендации
-- [x] YouTube: `YoutubeEmbedPlayer` + `YoutubeVideoOverlay` (Android / iOS / Desktop); `OpenYoutubeExternally`
-- [x] `RootComponentContext` (expect/actual) для платформенного контекста плеера
+- [x] YouTube: всегда внешне — `rememberOpenYoutubeVideoExternally()` → `watch?v=` (приложение YouTube / Custom Tabs / браузер); in-app embed убран
+- [x] `RootComponentContext` (expect/actual) для платформенного ComponentContext
 - [x] Тесты: `DetailsStore` — cast/videos, gallery, ошибки
 
 #### TMDB API (фаза 9b)
@@ -578,7 +584,7 @@ modules(
 | Endpoint / поле | Назначение |
 |-----------------|------------|
 | `credits` | актёры и команда |
-| `videos` | трейлеры/тизеры (YouTube) |
+| `videos` | трейлеры/тизеры (YouTube keys) |
 | `images` | backdrops / posters |
 | `recommendations` | похожие фильмы |
 
@@ -589,15 +595,17 @@ modules(
 - [x] `data:tmdb`: модели `TvShow`, `TvShowDetails`, `TvRepository`
 - [x] `feature:details`: расширение для сериала (`GET /tv/{id}`) — общий каркас с фильмом + сезоны/эпизоды/статус
 - [x] Inline-поиск на вкладке Сериалы: `GET /search/tv`
-- [ ] Фильтры для TV — отдельная итерация (после 8b, по аналогии с `discover/tv`)
+- [x] Фильтры для TV (как 8b): FAB + sheet; `GET /genre/tv/list`, при фильтрах — `GET /discover/tv` (`with_genres`, `sort_by`; дата — `first_air_date.desc`)
 
 #### TMDB API (фаза 10)
 
 | Endpoint | Назначение |
 |----------|------------|
-| `GET /tv/popular` | каталог сериалов (MVP) |
+| `GET /tv/popular` | каталог сериалов |
 | `GET /tv/{series_id}` | детали сериала |
 | `GET /search/tv` | поиск сериалов |
+| `GET /genre/tv/list` | жанры TV |
+| `GET /discover/tv` | каталог с фильтрами |
 
 ### Фаза 11 — Люди (персоны) ✅
 
@@ -605,12 +613,12 @@ TMDB `/person` — **не только актёры**: актёры, режис�
 У каждой персоны есть `known_for_department` (`Acting`, `Directing`, `Writing`, `Production`, …).
 
 - [x] Вкладка **Люди** в `MediaComponent` — рабочий каталог (label в bottom bar: «Люди»)
-- [x] `GET /person/popular` — grid (круглое фото + имя; опционально подпись department), пагинация
+- [x] `GET /person/popular` — grid (круглое фото + имя; подпись department), пагинация
 - [x] `feature:person:api/impl` — экран персоны (`GET /person/{id}`)
 - [x] Карточка: биография, «известен по», credits — **cast + crew** (роли и работы за кадром)
 - [x] Inline-поиск на вкладке Люди: `GET /search/person`
-- [x] Push `PersonComponent` из media / details cast (отдельно от movie/tv Details)
-- [x] Фильтр по department — **не в MVP** (у TMDB нет простого `discover/person` с `with_department`)
+- [x] `bringToFront` `PersonComponent` из media / details cast (отдельно от movie/tv Details)
+- [x] Фильтр по department — **не делаем** (у TMDB нет `discover/person`; каталог как на сайте — popular + search)
 - [x] Тесты: `MediaStore` (People), уникальные ключи в credit rows
 
 #### TMDB API (фаза 11)
@@ -620,6 +628,13 @@ TMDB `/person` — **не только актёры**: актёры, режис�
 | `GET /person/popular` | каталог популярных людей |
 | `GET /person/{person_id}` | карточка персоны (`append_to_response=combined_credits`) |
 | `GET /search/person` | поиск людей |
+
+### Полировка (после фазы 11) ✅
+
+- [x] Имя приложения: **TMDB** (Android `label`, Desktop window title)
+- [x] Атрибуция TMDB: `TmdbAttribution` на главном экране и в профиле ([logos & attribution](https://www.themoviedb.org/about/logos-attribution))
+- [x] Навигация stack: `bringToFront` вместо `push` для Details / Person / Profile (уникальные конфиги Decompose)
+- [x] YouTube: только внешнее открытие (`watch?v=`), без embed-плеера
 
 ---
 
@@ -634,14 +649,17 @@ TMDB `/person` — **не только актёры**: актёры, режис�
 | Auth | Мягкая сессия Guest/Authenticated; Root всегда Main |
 | Auth-модуль | Session, login flow, logout — не UI логина |
 | Browse без login | Да, через API Read Access Token (v4 Bearer) |
-| Main | Тонкий shell; фаза 8+: media + push search/profile |
+| Main | Тонкий shell; фаза 8+: media + push profile; `bringToFront` |
 | Каталог (главная) | Один модуль `feature:media` — Movies / Tv / People по `ContentType` |
 | Первая фича | `feature:discover` (фазы 3–7) → `feature:media` (фаза 8+) |
 | Grid главной | 2 колонки, фикс. высота ячейки, постер + название, пагинация |
-| Фильтры | FAB + bottom sheet; MVP: жанр + сортировка (только фильмы, фаза 8b) |
+| Фильтры | FAB + bottom sheet; жанр + сортировка для **Movies** и **Tv**; People — без фильтров |
 | Детали | Фильм и сериал — `feature:details`; персона — `feature:person` |
-| Люди | `ContentType.People`: актёры, режиссёры и др.; UI-label «Люди»; фильтр по department — после MVP |
+| Видео | Всегда внешне (`watch?v=` / YouTube app); без in-app embed |
+| Люди | `ContentType.People`; UI-label «Люди»; без фильтра department |
 | Профиль | Полноэкранный push; избранное — сетка как на главной (фаза 9) |
+| Атрибуция | Логотип + текст TMDB на Media и Profile |
+| Имя приложения | `TMDB` |
 | Язык API | `ru-RU` |
 | Gradle | Convention plugins в `build-logic` |
 | Пакет | `pas.tmdb.*` |
